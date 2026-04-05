@@ -1,31 +1,29 @@
-from __future__ import annotations
-import asyncio, httpx
-from app.config import settings
+import requests
+
 
 class TheSportsDBClient:
-    async def _get(self, endpoint: str, params: dict | None = None) -> dict:
-        url = f"{settings.thesportsdb_base_url.rstrip('/')}/{settings.thesportsdb_api_key}/{endpoint}"
-        for _ in range(3):
-            try:
-                async with httpx.AsyncClient(timeout=30) as client:
-                    r = await client.get(url, params=params)
-                if r.status_code == 429:
-                    await asyncio.sleep(2)
-                    continue
-                r.raise_for_status()
-                return r.json()
-            except Exception:
-                await asyncio.sleep(1)
-        return {}
+    BASE_URL = "https://www.thesportsdb.com/api/v1/json/3"
 
-    async def events_by_dates(self, sport_name: str, dates: list[str]) -> list[dict]:
-        rows = []
+    async def events_by_dates(self, sport_name, dates):
+        events = []
+
         for d in dates:
-            data = await self._get("eventsday.php", {"d": d, "s": sport_name})
-            rows.extend(data.get("events", []) or [])
-            await asyncio.sleep(0.4)
-        return rows
+            url = f"{self.BASE_URL}/eventsday.php?d={d}&s={sport_name}"
+            try:
+                r = requests.get(url, timeout=10)
+                data = r.json()
+                if data and data.get("events"):
+                    events.extend(data["events"])
+            except:
+                continue
 
-    async def team_last_events(self, team_id: str) -> list[dict]:
-        data = await self._get("eventslast.php", {"id": team_id})
-        return data.get("results", []) or []
+        return events
+
+    async def team_last_events(self, team_id):
+        url = f"{self.BASE_URL}/eventslast.php?id={team_id}"
+        try:
+            r = requests.get(url, timeout=10)
+            data = r.json()
+            return data.get("results", []) if data else []
+        except:
+            return []
